@@ -1,5 +1,5 @@
 (() => {
-  const VERSION='2026.11.09.1';
+  const VERSION='2026.11.29.1';
   let installPrompt, registration, busy=false, enabled=false, refreshing=false, lastRefresh=Date.now(), lastVersionCheck=0;
   const buttons=[...document.querySelectorAll('.install-app')], note=document.getElementById('connectionNote');
   const dialog=document.createElement('dialog');dialog.id='mobileSettings';
@@ -102,11 +102,11 @@
   addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;buttons.forEach(b=>b.hidden=false);});
   buttons.forEach(b=>b.onclick=install);byId('installFromSettings').onclick=install;
   addEventListener('appinstalled',()=>{installPrompt=null;buttons.forEach(b=>b.hidden=true);controls();});
-  function unsaved(){return byId('form').classList.contains('open')||byId('editDialog')?.open||byId('quotePanel').style.display!=='none'||dialog.open;}
+  function unsaved(){return byId('form').classList.contains('open')||byId('editDialog')?.open||byId('eventDialog')?.open||byId('quotePanel').style.display!=='none'||dialog.open;}
   async function refreshReservations(){
     if(refreshing||!loaded||!key()||document.hidden||!navigator.onLine||unsaved()||Date.now()-lastRefresh<30000)return;
     refreshing=true;const startedKey=key();
-    try{const fresh=await api('');if(key()!==startedKey||!key())return;entries=fresh;loadFailed=false;byId('loadError').hidden=true;lastRefresh=Date.now();render();byId('updateTime').textContent='Actualisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
+    try{const fresh=await api('');if(key()!==startedKey||!key())return;await loadEvents();if(key()!==startedKey||!key())return;entries=fresh;loadFailed=false;byId('loadError').hidden=true;lastRefresh=Date.now();render();byId('updateTime').textContent='Actualisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
     catch{if(key())byId('updateTime').textContent='Actualisation indisponible · utilisez Outils → Actualiser';}
     finally{refreshing=false;}
   }
