@@ -63,6 +63,7 @@
         <h2 style="margin:0 0 16px;font-size:22px">Quel jour ?</h2>
         <div class="field" style="max-width:320px"><label for="f-date">Date</label><input id="f-date" type="date" required></div>
         <p class="muted" style="margin:12px 0 26px;font-size:14px">Mardi – mercredi 17h30 – minuit · jeudi – vendredi 17h30 – 2h · samedi 16h – 2h. Fermé le dimanche et le lundi (privatisation du bar entier sur devis).</p>
+        <p class="notice" id="exc-note" role="status" hidden></p>
         <p class="notice" id="blocked-note" role="status" hidden></p>
         <p class="notice" id="closed-note" hidden>Le dimanche et le lundi, le bar est fermé au public : seule la privatisation du bar entier est possible, sur devis.</p>
         <h2 style="margin:22px 0 16px;font-size:22px">À quelle heure ?</h2>
@@ -144,6 +145,7 @@ var obs=new IntersectionObserver(function(e){e.forEach(function(x){if(x.isInters
 document.querySelectorAll('.reveal,.reveal-l,.reveal-r').forEach(function(el){obs.observe(el);});
 if(document.documentElement.classList.contains('anim'))document.querySelectorAll('.bk > h1.stitle').forEach(function(t){t.innerHTML='<span class="l"><span>'+t.innerHTML+'</span></span>';});
 </script>
+<script src="/assets/horaires.js?v=1"></script>
 <script>
 (function(){
   var SPACES = {
@@ -158,16 +160,23 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
   function todayParis(){ return new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Paris'}).format(new Date()); }
   dateEl.min = todayParis();
   function dow(d){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? new Date(Date.UTC(+m[1], +m[2]-1, +m[3])).getUTCDay() : -1; }
-  function closedDay(d){ var w = dow(d); return w === 0 || w === 1; }
+  var H = window.YonkoHoraires, exceptions = [];
+  function exception(d){ return d ? H.find(exceptions, d) : null; }
+  function shut(d){ var e = exception(d); return !!e && e.kind === 'ferme'; }
+  // Dimanche et lundi : fermés au public, sauf ouverture exceptionnelle saisie dans le dashboard.
+  function closedDay(d){ var w = dow(d), e = exception(d); return (w === 0 || w === 1) && !(e && e.kind === 'horaires'); }
   function slots(d){
     var w = dow(d), out = [], start, end;
     if (w < 0) return out;
+    var e = exception(d);
+    if (e) return e.kind === 'ferme' ? out : H.specialSlots(e);
     if (w === 6) { start = 16 * 60; end = 23 * 60; }
     else if (w === 0 || w === 1) { start = 18 * 60; end = 22 * 60; }
     else { start = 17 * 60 + 30; end = (w === 4 || w === 5) ? 23 * 60 : 22 * 60 + 30; }
     for (var t = start; t <= end; t += 30) out.push(String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'));
     return out;
   }
+  fetch('/api/exceptions').then(function(r){ return r.ok ? r.json() : []; }).then(function(list){ exceptions = Array.isArray(list) ? list : []; if (st.date) { pickFreeSpace(); renderTimes(); render(); } }).catch(function(){});
   // Jours bloqués par l'équipe (complet, privatisé, fermé). Mêmes règles que le serveur.
   var BLOCK_KEY = {taverne: 'table', cave: 'cave', bar: 'bar'};
   var blocks = [];
@@ -184,7 +193,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
     var w = {table: {complet: 'Les tables sont complètes', privatise: 'Les tables sont réservées', ferme: 'Les tables sont fermées'}, cave: {complet: 'La cave est complète', privatise: 'La cave est privatisée', ferme: 'La cave est fermée'}, bar: {complet: 'Le bar est complet', privatise: 'Le bar est privatisé', ferme: 'Le bar est fermé'}}[b.space] || {};
     return (w[b.reason] || w.complet || 'Cet espace n’est pas disponible') + ' ce jour-là. Choisissez un autre espace ou une autre date.';
   }
-  function spaceAllowed(space){ return !(closedDay(st.date) && space !== 'bar') && !blockFor(st.date, space); }
+  function spaceAllowed(space){ return !shut(st.date) && !(closedDay(st.date) && space !== 'bar') && !blockFor(st.date, space); }
   function pickFreeSpace(){
     if (!st.date || spaceAllowed(st.space)) return;
     var free = ['taverne', 'cave', 'bar'].filter(spaceAllowed)[0];
@@ -213,7 +222,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
   function renderTimes(){
     var box = $('times'); box.innerHTML = '';
     var list = slots(st.date);
-    if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">Choisissez d’abord une date.</p>'; return; }
+    if (!list.length) { st.time = ''; box.innerHTML = '<p class="muted" style="margin:0">' + (shut(st.date) ? 'Fermé ce jour-là : choisissez une autre date.' : 'Choisissez d’abord une date.') + '</p>'; return; }
     if (list.indexOf(st.time) < 0) st.time = '';
     list.forEach(function(t){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t.replace(':', 'h');
@@ -229,11 +238,13 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
     $('back').style.visibility = st.step > 1 ? 'visible' : 'hidden';
     $('next').textContent = st.step === 4 ? (st.sending ? 'Envoi…' : 'Envoyer ma demande') : 'Continuer';
     $('next').disabled = st.sending;
-    $('closed-note').hidden = !closedDay(st.date);
+    var exc = exception(st.date);
+    $('closed-note').hidden = !closedDay(st.date) || shut(st.date);
+    $('exc-note').hidden = !exc; $('exc-note').textContent = exc ? H.sentence(exc) : '';
     var dayB = st.date && dayBlocked(st.date) ? blockFor(st.date, st.space) : null;
     $('blocked-note').hidden = !dayB; $('blocked-note').textContent = blockText(dayB);
     var spaceB = st.date && !dayB ? blockFor(st.date, st.space) : null;
-    var noneFree = st.date && !['taverne', 'cave', 'bar'].some(spaceAllowed);
+    var noneFree = st.date && !shut(st.date) && !['taverne', 'cave', 'bar'].some(spaceAllowed);
     $('space-blocked-note').hidden = !spaceB && !noneFree;
     $('space-blocked-note').textContent = noneFree ? 'Aucun espace n’est disponible ce jour-là. Choisissez une autre date.' : blockText(spaceB);
     $('g-out').textContent = st.guests;
@@ -254,6 +265,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
     $('err').textContent = '';
     if (st.step === 1) {
       if (!st.date || st.date < dateEl.min) return fail('Choisissez une date à partir d’aujourd’hui.');
+      if (shut(st.date)) return fail(H.sentence(exception(st.date)));
       if (!st.time) return fail('Choisissez une heure d’arrivée.');
       if (dayBlocked(st.date)) return fail(blockText(blockFor(st.date, st.space)));
     }

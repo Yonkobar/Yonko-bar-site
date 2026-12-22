@@ -3,6 +3,7 @@ import { ensureAccessToken } from '../../_access.js';
 import { loadAllReservations } from '../../_kv.js';
 import { dueReviews, sendDueReviews } from '../../_reviews.js';
 import { loadBlocks, findBlock, blockMessage } from '../../_blocks.js';
+import { loadExceptions, refusal } from '../../_exceptions.js';
 import { spaceOf, bookingTemplate } from '../../_spaces.js';
 import { mailClientReceived } from '../../_access.js';
 // GET  /api/reservations  -> liste des réservations (protégé par x-dashboard-key)
@@ -85,6 +86,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
     // Jour bloqué depuis le dashboard (complet, privatisé, fermé) : la demande est refusée.
     const block = findBlock(await loadBlocks(env), String(body.date), spaceOf(body.type) || "table");
     if (block) return fail(blockMessage(block), 409);
+
+    // Fermeture ou horaires exceptionnels : même refus.
+    const closed = refusal(await loadExceptions(env), String(body.date), String(body.time || ""));
+    if (closed) return fail(closed, 409);
 
     // Anti-spam : 5 demandes max par heure et par adresse IP.
     const ip = request.headers.get("CF-Connecting-IP");

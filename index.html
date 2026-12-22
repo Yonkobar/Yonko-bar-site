@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="/assets/yonko.css?v=4">
 <link rel="stylesheet" href="/assets/home.css?v=7">
 <script>(function(d){d.classList.add('js');try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('avec-intro','intro-en-cours');window.yonkoGo=function(){if(d.classList.contains('go'))return;window.yonkoT0=performance.now();d.classList.add('go');dispatchEvent(new Event('yonko-go'))};setTimeout(window.yonkoGo,1800);setTimeout(function(){if(d.classList.contains('home-ok'))return;d.classList.remove('avec-intro','intro-en-cours');var i=document.getElementById('intro');if(i)i.remove()},4500)}}catch(e){}})(document.documentElement)</script>
+<style>.exc{max-width:34rem;margin:0 auto 1rem;padding:.7rem 1rem;border:1px solid var(--orange,#e07010);border-radius:8px;background:rgba(8,6,4,.82);color:#f4e8d4;font-size:.82rem;line-height:1.55}.exc[hidden]{display:none}.exc p{margin:0}.exc p+p{margin-top:.4rem}.exc b{color:#ff9a3d}.hr.exc-row{background:rgba(224,112,16,.14);gap:1rem}.hr.exc-row .d{color:#ff9a3d}.hr.exc-row .t{white-space:nowrap}</style>
 </head>
 <body>
 <div id="intro">
@@ -71,6 +72,7 @@
     <h1 class="hero-logo"><img src="/icons/logo.svg" alt="Yonko Bar" width="206" height="230"></h1>
     <p class="hero-sub">Bar · Gaming · Privatisation</p>
     <p class="hero-desc">Montez à bord du QG des pirates du Quartier Latin : cocktails signatures inspirés des mangas, consoles et jeux de société en libre accès, et une cave voûtée avec karaoké rien que pour votre équipage.</p>
+    <div class="exc" id="exc" hidden></div>
     <p class="etat" id="etat" aria-live="polite"><i aria-hidden="true"></i><span id="etat-txt">Du mardi au samedi, dès 17h30</span><span class="hh" id="etat-hh"></span></p>
     <div class="hero-btns">
       <a href="/reserver" class="btn btn-red">Réserver une table</a>
@@ -340,6 +342,7 @@
         <div class="rf"><span class="ic" aria-hidden="true">🏴‍☠️</span><div><h3 class="h4">Privatisation de la Cave</h3><p>De 30 à 60 personnes. Cave voûtée, sono, écrans, karaoké. Minimum de consommation : 500 € mardi et mercredi, 600 € jeudi, 700 € vendredi et samedi.</p></div></div>
         <div class="rf"><span class="ic" aria-hidden="true">🎉</span><div><h3 class="h4">Bar entier, lundi et dimanche</h3><p>De 60 à 80 personnes, sur devis. Contactez-nous directement.</p></div></div>
         <div class="ht" aria-label="Horaires d’ouverture">
+          <div id="exc-rows"></div>
           <div class="hr" data-j="1"><span class="d">Lundi</span><span class="off">Sur devis uniquement</span></div>
           <div class="hr" data-j="2 3"><span class="d">Mardi – mercredi</span><span class="t">17h30 – minuit</span></div>
           <div class="hr" data-j="4 5"><span class="d">Jeudi – vendredi</span><span class="t">17h30 – 2h</span></div>
@@ -419,6 +422,7 @@
   <p class="alcool">L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p>
 </footer>
 <script src="/assets/vendor/lenis-1.1.13.min.js?v=2" defer></script>
-<script src="/assets/home.js?v=8" defer></script>
+<script src="/assets/horaires.js?v=1" defer></script>
+<script src="/assets/home.js?v=9" defer></script>
 </body>
 </html>

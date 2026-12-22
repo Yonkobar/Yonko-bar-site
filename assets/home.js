@@ -152,31 +152,53 @@
       .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
     return { j: { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday], m: Number(p.hour) * 60 + Number(p.minute) };
   }
-  var H = { 2: [1050, 1440], 3: [1050, 1440], 4: [1050, 1560], 5: [1050, 1560], 6: [960, 1560] };
+  var R = window.YonkoHoraires, exceptions = [];
   var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  function hm(min) { min = min % 1440; var h = Math.floor(min / 60), m = min % 60; return h === 0 && m === 0 ? 'minuit' : h + 'h' + (m ? String(m).padStart(2, '0') : ''); }
+  var hm = R.hm;
   function duree(min) { return min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min'; }
   function etat() {
-    var t = paris(), ouvert = false, ferme = 0, hh = 0, auj = H[t.j], veille = H[(t.j + 6) % 7];
-    if (auj && t.m >= auj[0]) { ouvert = true; ferme = auj[1]; }
+    var t = paris(), date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    var ouvert = false, ferme = 0, hh = 0, auj = R.hoursFor(exceptions, date), veille = R.hoursFor(exceptions, R.addDays(date, -1));
+    if (auj && t.m >= auj[0] && t.m < auj[1]) { ouvert = true; ferme = auj[1]; }
     if (!ouvert && veille && veille[1] > 1440 && t.m < veille[1] - 1440) { ouvert = true; ferme = veille[1]; }
-    if (ouvert && auj && t.m >= 1050 && t.m < 1260) hh = 1260 - t.m;
+    if (ouvert && auj && t.j >= 2 && t.m >= 1050 && t.m < 1260) hh = 1260 - t.m;
     var el = $('etat'), txt = $('etat-txt'), hhTxt = $('etat-hh');
     el.classList.toggle('ouvert', ouvert);
     if (ouvert) txt.innerHTML = '<b>Ouvert</b> jusqu’à ' + hm(ferme);
     else {
       var p = null;
-      for (var i = 0; i < 7 && !p; i++) { var j = (t.j + i) % 7; if (H[j] && (i > 0 || t.m < H[j][0])) p = { i: i, h: H[j][0], j: j }; }
-      txt.innerHTML = p ? '<b>Fermé</b> · ouvre ' + (p.i === 0 ? 'ce soir' : p.i === 1 ? 'demain' : JOURS[p.j]) + ' à ' + hm(p.h) : '<b>Fermé</b>';
+      for (var i = 0; i < 100 && !p; i++) { var d = R.addDays(date, i), h = R.hoursFor(exceptions, d); if (h && (i > 0 || t.m < h[0])) p = { i: i, h: h[0], d: d }; }
+      var quand = !p ? '' : p.i === 0 ? 'ce soir' : p.i === 1 ? 'demain' : p.i < 7 ? JOURS[R.dow(p.d)] : R.day(p.d);
+      txt.innerHTML = p ? '<b>Fermé</b> · ouvre ' + quand + ' à ' + hm(p.h) : '<b>Fermé</b>';
     }
     hhTxt.textContent = hh ? '· Happy hour encore ' + duree(hh) : '';
     var bar = $('happy-bar'), live = $('hh-live');
     bar.classList.toggle('en-cours', hh > 0);
     if (hh) live.lastChild.textContent = 'En cours : encore ' + duree(hh);
-    var row = document.querySelector('.ht .hr[data-j~="' + t.j + '"]');
-    document.querySelectorAll('.ht .hr').forEach(function (r) { r.classList.toggle('auj', r === row); });
+    var special = R.find(exceptions, date);
+    var row = special ? null : document.querySelector('.ht .hr[data-j~="' + t.j + '"]');
+    document.querySelectorAll('.ht .hr:not(.exc-row)').forEach(function (r) { r.classList.toggle('auj', r === row); });
+    annonces(date);
+  }
+  // Bandeau et lignes d'horaires : exceptions en cours ou dans les 14 prochains jours.
+  function annonces(date) {
+    var limite = R.addDays(date, 14), box = $('exc'), rows = $('exc-rows');
+    var proches = exceptions.filter(function (e) { return e.to >= date && e.from <= limite; });
+    box.textContent = ''; rows.textContent = ''; box.hidden = !proches.length;
+    proches.forEach(function (e) {
+      var p = document.createElement('p'), b = document.createElement('b');
+      b.textContent = R.label(e) + ' : ';
+      p.appendChild(b);
+      p.appendChild(document.createTextNode(R.period(e) + (e.kind === 'horaires' ? ', ' + R.value(e) : '') + (e.message ? '. ' + e.message : '')));
+      box.appendChild(p);
+      var r = document.createElement('div'), jour = document.createElement('span'), val = document.createElement('span');
+      r.className = 'hr exc-row'; jour.className = 'd'; val.className = 't';
+      jour.textContent = R.period(e); val.textContent = R.value(e);
+      r.appendChild(jour); r.appendChild(val); rows.appendChild(r);
+    });
   }
   etat(); setInterval(etat, 60000);
+  fetch('/api/exceptions').then(function (r) { return r.ok ? r.json() : []; }).then(function (list) { if (Array.isArray(list)) { exceptions = list; etat(); } }).catch(function () {});
 
   // ===== Note Google en direct =====
   fetch('/api/google-rating', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
