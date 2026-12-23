@@ -148,7 +148,7 @@ test('Autres demandes : texte standard pour une table le samedi à 6 personnes o
 test('Accueil : le minimum de la Cave est précis, plus de fourchette « 500 à 700 »', async () => {
   const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /500 (à|et|–|-) ?700/);
-  assert.match(html, /500 € mardi et mercredi, 600 € jeudi, 700 € vendredi et samedi/);
+  assert.match(html, /500 € du mardi au jeudi, 600 € le vendredi, 700 € le samedi/);
 });
 
 
