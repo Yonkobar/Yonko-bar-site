@@ -83,6 +83,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (body.guests && !/^[1-9]\d{0,3}$/.test(String(body.guests))) return fail("Nombre de personnes invalide.");
     if (body.email && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(String(body.email).trim())) return fail("Email invalide.");
 
+    // Réveillon : entrée libre, aucune réservation en ligne.
+    if (body.date === "2026-12-31") return fail("Le 31, la soirée est en entrée libre, sans réservation.", 409);
+
     // Jour bloqué depuis le dashboard (complet, privatisé, fermé) : la demande est refusée.
     const block = findBlock(await loadBlocks(env), String(body.date), spaceOf(body.type) || "table");
     if (block) return fail(blockMessage(block), 409);

@@ -127,6 +127,12 @@
     </aside>
   </div>
 </main>
+<dialog id="nye" aria-labelledby="nye-title" style="box-sizing:border-box;width:min(420px,calc(100% - 32px));margin:auto;padding:28px 22px;border-radius:16px;border:2px solid #ff7a1a;background:#15100c;color:#f5ead8;text-align:center">
+  <h2 id="nye-title" style="margin:0 0 12px;font-size:22px">Soirée du 31 : entrée libre</h2>
+  <p style="margin:0 0 20px;line-height:1.6">Pas de réservation pour le réveillon : venez directement au bar !</p>
+  <a class="btn btn-primary" href="https://www.instagram.com/yonko.bar" target="_blank" rel="noopener" style="display:block;margin-bottom:10px">Voir le programme sur Instagram</a>
+  <form method="dialog"><button class="btn btn-ghost btn-sm">Fermer</button></form>
+</dialog>
 <footer>
   <div class="flogo"><img src="/icons/logo.svg" alt="Yonko Bar" width="45" height="50"></div>
   <p>Bar gaming · Univers manga · Paris 6e · Ouvert depuis janvier 2024</p>
@@ -157,17 +163,20 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
   var st = {step: 1, date: '', time: '', guests: 4, space: SPACES[params.get('espace')] ? params.get('espace') : 'taverne', sending: false};
   var $ = function(id){ return document.getElementById(id); };
   var dateEl = $('f-date');
+  // Réveillon : entrée libre, aucune réservation (même règle côté serveur).
+  var NYE = '2026-12-31';
+  function nyePopup(){ var d = $('nye'); if (d.showModal && !d.open) d.showModal(); }
   function todayParis(){ return new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Paris'}).format(new Date()); }
   dateEl.min = todayParis();
   function dow(d){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? new Date(Date.UTC(+m[1], +m[2]-1, +m[3])).getUTCDay() : -1; }
   var H = window.YonkoHoraires, exceptions = [];
   function exception(d){ return d ? H.find(exceptions, d) : null; }
-  function shut(d){ var e = exception(d); return !!e && e.kind === 'ferme'; }
+  function shut(d){ if (d === NYE) return true; var e = exception(d); return !!e && e.kind === 'ferme'; }
   // Dimanche et lundi : fermés au public, sauf ouverture exceptionnelle saisie dans le dashboard.
   function closedDay(d){ var w = dow(d), e = exception(d); return (w === 0 || w === 1) && !(e && e.kind === 'horaires'); }
   function slots(d){
     var w = dow(d), out = [], start, end;
-    if (w < 0) return out;
+    if (w < 0 || d === NYE) return out;
     var e = exception(d);
     if (e) return e.kind === 'ferme' ? out : H.specialSlots(e);
     if (w === 6) { start = 16 * 60; end = 23 * 60; }
@@ -222,7 +231,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
   function renderTimes(){
     var box = $('times'); box.innerHTML = '';
     var list = slots(st.date);
-    if (!list.length) { st.time = ''; box.innerHTML = '<p class="muted" style="margin:0">' + (shut(st.date) ? 'Fermé ce jour-là : choisissez une autre date.' : 'Choisissez d’abord une date.') + '</p>'; return; }
+    if (!list.length) { st.time = ''; box.innerHTML = '<p class="muted" style="margin:0">' + (st.date === NYE ? 'Soirée en entrée libre, sans réservation.' : shut(st.date) ? 'Fermé ce jour-là : choisissez une autre date.' : 'Choisissez d’abord une date.') + '</p>'; return; }
     if (list.indexOf(st.time) < 0) st.time = '';
     list.forEach(function(t){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t.replace(':', 'h');
@@ -265,6 +274,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
     $('err').textContent = '';
     if (st.step === 1) {
       if (!st.date || st.date < dateEl.min) return fail('Choisissez une date à partir d’aujourd’hui.');
+      if (st.date === NYE) { nyePopup(); return fail('Le 31, la soirée est en entrée libre, sans réservation.'); }
       if (shut(st.date)) return fail(H.sentence(exception(st.date)));
       if (!st.time) return fail('Choisissez une heure d’arrivée.');
       if (dayBlocked(st.date)) return fail(blockText(blockFor(st.date, st.space)));
@@ -304,7 +314,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
       fail('L’envoi n’a pas abouti. Réessayez, ou contactez-nous sur WhatsApp ou au 09 74 64 02 98.');
     }
   }
-  dateEl.addEventListener('change', function(){ st.date = dateEl.value; if (closedDay(st.date)) st.space = 'bar'; pickFreeSpace(); renderTimes(); render(); });
+  dateEl.addEventListener('change', function(){ st.date = dateEl.value; if (closedDay(st.date)) st.space = 'bar'; pickFreeSpace(); renderTimes(); render(); if (st.date === NYE) nyePopup(); });
   $('g-minus').onclick = function(){ st.guests = Math.max(1, st.guests - 1); render(); };
   $('g-plus').onclick = function(){ st.guests = Math.min(80, st.guests + 1); render(); };
   document.querySelectorAll('.space').forEach(function(b){ b.onclick = function(){ st.space = b.dataset.space; if (st.space === 'cave' && st.guests < 30) st.guests = 30; if (st.space === 'bar' && st.guests < 60) st.guests = 60; render(); }; });
@@ -312,6 +322,7 @@ if(document.documentElement.classList.contains('anim'))document.querySelectorAll
   $('form').addEventListener('submit', function(ev){ ev.preventDefault(); if (st.sending || !validate()) return; if (st.step === 4) send(); else go(st.step + 1); });
   if (st.space === 'cave') st.guests = 30; if (st.space === 'bar') st.guests = 60;
   render();
+  if (todayParis() <= NYE) nyePopup();
 })();
 </script>
 </body>
